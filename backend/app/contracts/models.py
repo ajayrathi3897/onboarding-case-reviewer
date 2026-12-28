@@ -21,6 +21,14 @@ RunStatus = Literal["RUNNING", "AWAITING_REVIEW", "COMPLETED", "FAILED"]
 CaseStatus = Literal["NEW", "APPROVED", "REJECTED", "INFO_REQUESTED"]
 CaseAction = Literal["APPROVED", "REJECTED", "INFO_REQUESTED"]
 DecidedBy = Literal["POLICY", "HUMAN"]
+AuditEventType = Literal[
+    "RUN_STARTED",
+    "AGENT_FINISHED",
+    "SUPERVISOR_ROUTED",
+    "GATE_DECIDED",
+    "HUMAN_DECIDED",
+    "ACTION_EXECUTED",
+]
 
 NonEmptyStr = Annotated[str, Field(min_length=1)]
 # Case ids appear in URLs, so only URL-safe characters are allowed.
@@ -203,6 +211,10 @@ class RecommendationInput(Contract):
 class GateDecision(Contract):
     needs_human: bool
     reasons: list[str]
+
+
+class StartRunRequest(Contract):
+    mode: RunMode
 
 
 class HumanDecision(Contract):

@@ -59,7 +59,28 @@ def build_nodes(
         repository.add_agent_execution(
             state["run_id"], agent_input.model_dump(mode="json"), result
         )
+        repository.add_audit_event(
+            state["run_id"],
+            "AGENT_FINISHED",
+            agent.name,
+            {
+                "status": result.status,
+                "attempts": result.attempts,
+                "confidence": result.confidence,
+                "duration_ms": result.duration_ms,
+            },
+        )
         return result
+
+    def record_routing(state: CaseState) -> None:
+        """Audit the supervisor decision that led to the current node."""
+        event = state["trace"][-1]
+        repository.add_audit_event(
+            state["run_id"],
+            "SUPERVISOR_ROUTED",
+            event["node"],
+            {"next": event["next"], "reason": event["reason"]},
+        )
 
     def as_update(result: AgentResult) -> dict[str, Any]:
         return {"results": {result.agent: result.model_dump(mode="json")}}
@@ -91,9 +112,11 @@ def build_nodes(
         return run_identity(state, recheck=False)
 
     def recheck_identity(state: CaseState) -> dict[str, Any]:
+        record_routing(state)
         return run_identity(state, recheck=True)
 
     def run_risk(state: CaseState) -> dict[str, Any]:
+        record_routing(state)
         results = load_results(state)
         agent_input = RiskInput(
             case=load_case(state),
@@ -103,6 +126,7 @@ def build_nodes(
         return as_update(execute_agent(state, risk_agent, agent_input))
 
     def run_recommendation(state: CaseState) -> dict[str, Any]:
+        record_routing(state)
         agent_input = RecommendationInput(
             results=[summarise(result) for result in load_results(state).values()]
         )
@@ -118,8 +142,12 @@ def build_nodes(
             identity_expiry_date=load_case(state).identity.expiry_date,
             min_confidence=settings.auto_approve_min_confidence,
         )
+        gate_data = gate.model_dump(mode="json")
         repository.set_run_gate(state["run_id"], gate)
-        return {"gate": gate.model_dump(mode="json")}
+        repository.add_audit_event(
+            state["run_id"], "GATE_DECIDED", "policy_gate", gate_data
+        )
+        return {"gate": gate_data}
 
     def execute(state: CaseState) -> dict[str, Any]:
         human = state.get("human_decision")

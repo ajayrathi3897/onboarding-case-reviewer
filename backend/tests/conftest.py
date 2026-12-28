@@ -25,21 +25,28 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 @pytest.fixture
-def db_pool() -> Iterator[DbPool]:
-    """A pool on a temporary schema, so tests never touch real app data."""
+def db_url() -> Iterator[str]:
+    """A URL for a temporary schema, so tests never touch real app data."""
     url = os.environ["DATABASE_URL"]
     schema = f"test_{uuid4().hex}"
     with psycopg.connect(url, autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-        pool = create_pool(make_conninfo(url, options=f"-c search_path={schema}"))
         try:
-            pool.open(wait=True, timeout=10)
-            yield pool
+            yield make_conninfo(url, options=f"-c search_path={schema}")
         finally:
-            pool.close()
             admin.execute(
                 sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema))
             )
+
+
+@pytest.fixture
+def db_pool(db_url: str) -> Iterator[DbPool]:
+    pool = create_pool(db_url)
+    try:
+        pool.open(wait=True, timeout=10)
+        yield pool
+    finally:
+        pool.close()
 
 
 @pytest.fixture

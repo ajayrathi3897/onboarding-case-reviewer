@@ -52,11 +52,7 @@ def test_run_details_round_trip(repository: Repository, run_id: str) -> None:
     repository.add_agent_execution(run_id, {"facts": 1}, failed)
     repository.set_run_recommendation(run_id, "REFER")
     repository.set_run_gate(run_id, gate)
-    repository.add_human_decision(
-        run_id, HumanDecision(decision="REJECT", reviewer="Test", comment="c")
-    )
-    repository.add_audit_event(run_id, "RUN_STARTED", "system", {"n": 1})
-    repository.add_audit_event(run_id, "GATE_DECIDED", "policy", {"n": 2})
+    repository.add_audit_event(run_id, "GATE_DECIDED", "policy_gate", {"n": 2})
 
     run = repository.get_run(run_id)
     assert run is not None
@@ -64,9 +60,9 @@ def test_run_details_round_trip(repository: Repository, run_id: str) -> None:
     execution = repository.list_agent_executions(run_id)[0]
     assert (execution["attempts"], execution["output"]) == (3, None)
     assert execution["findings"][0]["code"] == "X"
-    decision = repository.get_human_decision(run_id)
-    assert decision is not None and decision["decision"] == "REJECT"
-    assert [e["details"]["n"] for e in repository.list_audit_events(run_id)] == [1, 2]
+    started, decided = repository.list_audit_events(run_id)
+    assert started["event_type"] == "RUN_STARTED"
+    assert (decided["event_type"], decided["details"]) == ("GATE_DECIDED", {"n": 2})
 
 
 def test_action_is_recorded_once(repository: Repository, run_id: str) -> None:
@@ -78,14 +74,36 @@ def test_action_is_recorded_once(repository: Repository, run_id: str) -> None:
     assert action is not None and action["action"] == "APPROVED"
 
 
-def test_only_one_reviewer_can_claim_a_run(
-    repository: Repository, run_id: str
-) -> None:
-    assert repository.claim_run_for_decision(run_id) is False  # still RUNNING
+def test_only_one_reviewer_can_decide(repository: Repository, run_id: str) -> None:
+    def submit(reviewer: str) -> bool:
+        decision = HumanDecision(decision="REJECT", reviewer=reviewer, comment="c")
+        return repository.submit_human_decision(run_id, decision)
+
+    assert submit("Too early") is False  # still RUNNING
     repository.set_run_status(run_id, "AWAITING_REVIEW")
+    reviewers = ["A", "B", "C", "D"]
     with ThreadPoolExecutor(max_workers=4) as executor:
-        claims = list(executor.map(repository.claim_run_for_decision, [run_id] * 4))
-    assert sorted(claims) == [False, False, False, True]
+        won = list(executor.map(submit, reviewers))
+    assert sorted(won) == [False, False, False, True]
+
+    winner = reviewers[won.index(True)]
+    decision = repository.get_human_decision(run_id)
+    assert decision is not None and decision["reviewer"] == winner
+    events = repository.list_audit_events(run_id)[1:]
+    assert [(e["event_type"], e["actor"]) for e in events] == [("HUMAN_DECIDED", winner)]
+
+
+def test_cases_report_their_latest_run(repository: Repository, run_id: str) -> None:
+    repository.create_run("run-2", "CASE-001", "EXCEPTION_ONLY")
+    repository.set_run_status("run-2", "AWAITING_REVIEW")
+    first, second = repository.list_cases()[:2]
+    assert (first["latest_run_id"], first["latest_run_status"]) == (
+        "run-2",
+        "AWAITING_REVIEW",
+    )
+    assert second["latest_run_id"] is None
+    case = repository.get_case("CASE-001")
+    assert case is not None and case["latest_run_id"] == "run-2"
 
 
 def test_only_running_runs_are_failed_at_startup(

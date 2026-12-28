@@ -5,6 +5,7 @@ from typing import Any
 
 from app.contracts.models import (
     AgentResult,
+    AuditEventType,
     CaseAction,
     DecidedBy,
     GateDecision,
@@ -48,6 +49,7 @@ class FakeRepository(Repository):
         self.executions: list[tuple[str, AgentResult]] = []
         self.actions: dict[str, tuple[str, CaseAction, DecidedBy]] = {}
         self.case_status: dict[str, str] = {}
+        self.audit: list[tuple[AuditEventType, str, dict[str, Any]]] = []
 
     def create_run(self, run_id: str, case_id: str, mode: RunMode) -> None:
         self.runs[run_id] = {"case_id": case_id, "status": "RUNNING", "error": None}
@@ -69,6 +71,15 @@ class FakeRepository(Repository):
         self, run_id: str, agent_input: dict[str, Any], result: AgentResult
     ) -> None:
         self.executions.append((run_id, result))
+
+    def add_audit_event(
+        self,
+        run_id: str,
+        event_type: AuditEventType,
+        actor: str,
+        details: dict[str, Any],
+    ) -> None:
+        self.audit.append((event_type, actor, details))
 
     def record_action(
         self, run_id: str, case_id: str, action: CaseAction, decided_by: DecidedBy

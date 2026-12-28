@@ -39,4 +39,12 @@ def execute_action(
 ) -> bool:
     """Act on the case. Return False if this run has already acted."""
     action, decided_by = choose_action(gate, human)
-    return repository.record_action(run_id, case_id, action, decided_by)
+    executed = repository.record_action(run_id, case_id, action, decided_by)
+    if executed:
+        repository.add_audit_event(
+            run_id,
+            "ACTION_EXECUTED",
+            "action",
+            {"action": action, "decided_by": decided_by},
+        )
+    return executed

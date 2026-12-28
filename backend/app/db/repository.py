@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 
 from app.contracts.models import (
     AgentResult,
+    AuditEventType,
     CaseAction,
     DecidedBy,
     GateDecision,
@@ -20,7 +21,18 @@ from app.db.pool import DbPool
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
+# The UI needs the latest run to reopen a paused review after a page reload.
+LATEST_RUN_JOIN = (
+    "LEFT JOIN LATERAL (SELECT id, status FROM workflow_runs"
+    " WHERE case_id = c.id ORDER BY created_at DESC LIMIT 1) r ON true"
+)
+
 Row = dict[str, Any]
+
+INSERT_AUDIT_EVENT = (
+    "INSERT INTO audit_events (run_id, event_type, actor, details)"
+    " VALUES (%s, %s, %s, %s)"
+)
 
 
 class Repository:
@@ -61,24 +73,37 @@ class Repository:
 
     def list_cases(self) -> list[Row]:
         return self._fetch_all(
-            "SELECT id, status, case_data->>'customer_type' AS customer_type,"
-            " case_data->'profile'->>'full_name' AS full_name, created_at"
-            " FROM cases ORDER BY id"
+            "SELECT c.id, c.status, c.case_data->>'customer_type' AS customer_type,"
+            " c.case_data->'profile'->>'full_name' AS full_name, c.created_at,"
+            " r.id AS latest_run_id, r.status AS latest_run_status"
+            f" FROM cases c {LATEST_RUN_JOIN} ORDER BY c.id"
         )
 
     def get_case(self, case_id: str) -> Row | None:
         return self._fetch_one(
-            "SELECT id, case_data, status, created_at FROM cases WHERE id = %s",
+            "SELECT c.id, c.case_data, c.status, c.created_at,"
+            " r.id AS latest_run_id, r.status AS latest_run_status"
+            f" FROM cases c {LATEST_RUN_JOIN} WHERE c.id = %s",
             (case_id,),
         )
 
     # --- Workflow runs ---
 
     def create_run(self, run_id: str, case_id: str, mode: RunMode) -> None:
-        self._execute(
-            "INSERT INTO workflow_runs (id, case_id, mode) VALUES (%s, %s, %s)",
-            (run_id, case_id, mode),
-        )
+        with self._pool.connection() as conn, conn.transaction():
+            conn.execute(
+                "INSERT INTO workflow_runs (id, case_id, mode) VALUES (%s, %s, %s)",
+                (run_id, case_id, mode),
+            )
+            conn.execute(
+                INSERT_AUDIT_EVENT,
+                (
+                    run_id,
+                    "RUN_STARTED",
+                    "system",
+                    Jsonb({"case_id": case_id, "mode": mode}),
+                ),
+            )
 
     def get_run(self, run_id: str) -> Row | None:
         return self._fetch_one(
@@ -110,15 +135,6 @@ class Repository:
             "UPDATE workflow_runs SET gate = %s, updated_at = now() WHERE id = %s",
             (Jsonb(gate.model_dump(mode="json")), run_id),
         )
-
-    def claim_run_for_decision(self, run_id: str) -> bool:
-        """Atomically move a paused run to RUNNING. Only one caller can win."""
-        claimed = self._execute(
-            "UPDATE workflow_runs SET status = 'RUNNING', updated_at = now()"
-            " WHERE id = %s AND status = 'AWAITING_REVIEW'",
-            (run_id,),
-        )
-        return claimed == 1
 
     def fail_interrupted_runs(self) -> int:
         """Mark runs left RUNNING by a previous process as FAILED."""
@@ -163,12 +179,37 @@ class Repository:
 
     # --- Human decisions ---
 
-    def add_human_decision(self, run_id: str, decision: HumanDecision) -> None:
-        self._execute(
-            "INSERT INTO human_decisions (run_id, decision, reviewer, comment)"
-            " VALUES (%s, %s, %s, %s)",
-            (run_id, decision.decision, decision.reviewer, decision.comment),
-        )
+    def submit_human_decision(self, run_id: str, decision: HumanDecision) -> bool:
+        """Claim a paused run and record its decision in one transaction.
+
+        Only one caller can win the claim. Returns False, and changes nothing,
+        if the run is not waiting for a decision.
+        """
+        with self._pool.connection() as conn, conn.transaction():
+            claimed = conn.execute(
+                "UPDATE workflow_runs SET status = 'RUNNING', updated_at = now()"
+                " WHERE id = %s AND status = 'AWAITING_REVIEW'",
+                (run_id,),
+            ).rowcount
+            if claimed == 0:
+                return False
+            conn.execute(
+                "INSERT INTO human_decisions (run_id, decision, reviewer, comment)"
+                " VALUES (%s, %s, %s, %s)",
+                (run_id, decision.decision, decision.reviewer, decision.comment),
+            )
+            conn.execute(
+                INSERT_AUDIT_EVENT,
+                (
+                    run_id,
+                    "HUMAN_DECIDED",
+                    decision.reviewer,
+                    Jsonb(
+                        {"decision": decision.decision, "comment": decision.comment}
+                    ),
+                ),
+            )
+            return True
 
     def get_human_decision(self, run_id: str) -> Row | None:
         return self._fetch_one(
@@ -210,13 +251,13 @@ class Repository:
     # --- Audit events (append-only) ---
 
     def add_audit_event(
-        self, run_id: str, event_type: str, actor: str, details: dict[str, Any]
+        self,
+        run_id: str,
+        event_type: AuditEventType,
+        actor: str,
+        details: dict[str, Any],
     ) -> None:
-        self._execute(
-            "INSERT INTO audit_events (run_id, event_type, actor, details)"
-            " VALUES (%s, %s, %s, %s)",
-            (run_id, event_type, actor, Jsonb(details)),
-        )
+        self._execute(INSERT_AUDIT_EVENT, (run_id, event_type, actor, Jsonb(details)))
 
     def list_audit_events(self, run_id: str) -> list[Row]:
         return self._fetch_all(

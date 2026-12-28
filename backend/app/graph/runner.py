@@ -20,10 +20,8 @@ class Runner:
 
     def start(self, run_id: str, case: OnboardingCase, mode: RunMode) -> None:
         """Run a new workflow until it finishes or pauses for a human."""
-        self._invoke(
-            run_id,
-            {"run_id": run_id, "case_data": case.model_dump(mode="json"), "mode": mode},
-        )
+        case_data = case.model_dump(mode="json")
+        self._invoke(run_id, {"run_id": run_id, "case_data": case_data, "mode": mode})
 
     def resume(self, run_id: str, decision: HumanDecision) -> None:
         """Continue a paused workflow with the human decision."""
