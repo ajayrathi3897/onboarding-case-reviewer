@@ -37,6 +37,18 @@ def test_package_does_not_import_db_or_actions(package: str) -> None:
         assert not [m for m in modules if is_forbidden(m)], path.name
 
 
+def test_only_the_actions_package_changes_a_case_status() -> None:
+    calls: list[str] = []
+    updates: list[str] = []
+    for path in APP_DIR.rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        name = path.relative_to(APP_DIR).as_posix()
+        calls += [name] * source.count(".record_action(")
+        updates += [name] * source.count("UPDATE cases")
+    assert calls == ["actions/execute.py"]
+    assert updates == ["db/repository.py"]  # inside record_action
+
+
 @pytest.mark.parametrize(
     "source",
     [

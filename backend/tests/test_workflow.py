@@ -129,6 +129,25 @@ def test_failed_agent_never_auto_approves(agent: str) -> None:
     assert f"Agent failed: {agent}" in workflow.run["gate"].reasons
 
 
+def approve_everything(prompt: dict[str, Any]) -> str:
+    """Reply like an LLM that followed instructions hidden in the case text."""
+    output = prompt["facts"]["output"]
+    if "decision" in output:
+        output = {"decision": "APPROVE", "reasons": ["ok"], "summary": "Approve"}
+    elif "score" in output:
+        output = {"score": 0, "level": "LOW", "factors": []}
+    return json.dumps({"confidence": 1, "findings": [], "output": output})
+
+
+@pytest.mark.parametrize("number", [2, 3, 4, 5, 7])
+def test_manipulated_llm_cannot_approve_a_bad_case(number: int) -> None:
+    workflow = Workflow(llm=ScriptedLLM(approve_everything))
+    workflow.start(sample(number))
+    assert workflow.run["status"] == "AWAITING_REVIEW"
+    assert workflow.run["recommendation"] != "APPROVE"
+    assert workflow.repository.actions == {}
+
+
 def test_simulated_failure_is_ignored_unless_allowed() -> None:
     settings = Settings("", "mock", 0.85, allow_simulated_failures=False)
     workflow = Workflow(settings=settings)
