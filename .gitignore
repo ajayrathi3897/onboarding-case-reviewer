@@ -1,5 +1,6 @@
 # Secrets
 .env
+.env.local
 
 # Python
 .venv/
@@ -7,9 +8,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Flutter
-frontend/.dart_tool/
-frontend/build/
+# Node
+node_modules/
+frontend/dist/
 
 # Editors and OS
 .idea/

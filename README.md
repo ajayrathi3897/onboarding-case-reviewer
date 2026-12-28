@@ -32,10 +32,10 @@ You need:
 |---|---|
 | Docker Desktop, running | any recent version with `docker compose` |
 | Python | 3.11 or newer |
-| Flutter | 3.35 or newer (Dart 3.9) |
-| Chrome | any recent version |
+| Node.js | 20, or 22 and newer |
+| Browser | any recent version |
 
-Ports 5433 (PostgreSQL) and 8000 (API) must be free.
+Ports 5433 (PostgreSQL), 8000 (API) and 5173 (screen) must be free.
 
 ### 1. Get the code
 
@@ -79,15 +79,18 @@ system:
 
 ```bash
 cd frontend
-flutter run -d chrome
+npm ci
+npm run dev
 ```
 
-If the API runs somewhere else, add
-`--dart-define=API_URL=http://localhost:9000`.
+Then open <http://localhost:5173>.
+
+If the API runs somewhere else, create `frontend/.env.local` with a line such as
+`VITE_API_URL=http://localhost:9000`, and start the screen again.
 
 ### Stop or reset
 
-Press `q` in the Flutter terminal and `Ctrl+C` in the API terminal.
+Press `Ctrl+C` in both terminals.
 
 ```bash
 docker compose down      # stop the database, keep the data
@@ -130,7 +133,7 @@ To see that a review survives a restart, run CASE-007, stop the API with
 
 ```mermaid
 flowchart LR
-    UI["Flutter web<br/>one screen"] -->|"HTTP, polls every second"| API["FastAPI<br/>routes"]
+    UI["React<br/>one screen"] -->|"HTTP, polls every second"| API["FastAPI<br/>routes"]
     API -->|"background task"| Runner["Runner"]
     Runner --> Graph["LangGraph<br/>workflow"]
     Graph --> Agents["Agents"]
@@ -152,7 +155,7 @@ flowchart LR
 | `backend/app/policy` | The policy gate |
 | `backend/app/actions` | The only code that triggers a case status change |
 | `backend/app/db` | Schema, SQL and sample loading |
-| `frontend/lib` | Typed models, API client and the review screen |
+| `frontend/src` | Typed models, API client and the review screen, in React and TypeScript |
 | `samples` | The seven sample cases as JSON |
 
 **Hard rule:** `agents/`, `llm/` and `policy/` cannot import the database or the
@@ -267,8 +270,8 @@ cd backend
 
 ```bash
 cd frontend
-flutter analyze
-flutter test
+npm run typecheck
+npm test
 ```
 
 The integration tests use a temporary schema, so they do not touch your data.
@@ -286,8 +289,8 @@ The tests cover, among others:
 
 ## Assumptions
 
-- **Stack.** The brief names React, Node.js and TypeScript. This project uses
-  Flutter and Python instead.
+- **Stack.** The brief names React, Node.js and TypeScript. The screen uses React
+  and TypeScript. The backend uses Python instead of Node.js.
 - "Critical" documents are ID and address proof, plus company registration for a
   business. Income proof is useful but not critical.
 - An address that differs from the address proof is a HIGH finding, because a
