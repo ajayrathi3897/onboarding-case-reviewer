@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,6 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router
 from app.config import load_settings
 from app.db.pool import create_pool
+from app.db.repository import Repository
+from app.db.seed import seed_if_empty
+
+logger = logging.getLogger("uvicorn.error")
 
 
 # FastAPI requires an async lifespan. Routes and graph nodes stay synchronous.
@@ -16,10 +21,16 @@ from app.db.pool import create_pool
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = load_settings()
     pool = create_pool(settings.database_url)
-    pool.open(wait=True, timeout=10)
-    app.state.settings = settings
-    app.state.pool = pool
     try:
+        pool.open(wait=True, timeout=10)
+        repository = Repository(pool)
+        repository.apply_schema()
+        seeded = seed_if_empty(repository)
+        failed = repository.fail_interrupted_runs()
+        logger.info("Seeded %d cases, failed %d interrupted runs", seeded, failed)
+        app.state.settings = settings
+        app.state.pool = pool
+        app.state.repository = repository
         yield
     finally:
         pool.close()

@@ -1,0 +1,61 @@
+{
+  "case_id": "CASE-005",
+  "customer_type": "BUSINESS",
+  "profile": {
+    "full_name": "Grace Whitcombe",
+    "date_of_birth": "1981-01-17",
+    "nationality": "British",
+    "email": "grace@example.com",
+    "phone": "+44 7700 900005"
+  },
+  "identity": {
+    "document_type": "PASSPORT",
+    "document_number": "SYNTHETIC-0005",
+    "name_on_document": "Grace Whitcombe",
+    "dob_on_document": "1981-01-17",
+    "expiry_date": "2033-06-30"
+  },
+  "address": {
+    "line1": "90 Mockup Lane",
+    "city": "Sheffield",
+    "country": "United Kingdom",
+    "postal_code": "ZZ5 5EE",
+    "address_on_proof": "90 Mockup Lane, Sheffield, ZZ5 5EE, United Kingdom"
+  },
+  "employment": {
+    "status": "DIRECTOR",
+    "employer_or_company": "Whitcombe Test Bakery Ltd",
+    "industry": "Food production",
+    "annual_income": 64000
+  },
+  "documents": [
+    {
+      "type": "ID_PROOF",
+      "provided": true,
+      "expiry_date": "2033-06-30"
+    },
+    {
+      "type": "ADDRESS_PROOF",
+      "provided": true,
+      "expiry_date": null
+    },
+    {
+      "type": "INCOME_PROOF",
+      "provided": true,
+      "expiry_date": null
+    },
+    {
+      "type": "COMPANY_REGISTRATION",
+      "provided": true,
+      "expiry_date": null
+    }
+  ],
+  "risk_indicators": {
+    "pep": false,
+    "sanctions_hit": false,
+    "high_risk_country": false,
+    "cash_intensive": false,
+    "adverse_media": false
+  },
+  "simulate_failure": "risk"
+}

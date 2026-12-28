@@ -1,0 +1,56 @@
+{
+  "case_id": "CASE-001",
+  "customer_type": "INDIVIDUAL",
+  "profile": {
+    "full_name": "Amelia Hartley",
+    "date_of_birth": "1988-04-12",
+    "nationality": "British",
+    "email": "amelia@example.com",
+    "phone": "+44 7700 900001"
+  },
+  "identity": {
+    "document_type": "PASSPORT",
+    "document_number": "SYNTHETIC-0001",
+    "name_on_document": "Amelia Hartley",
+    "dob_on_document": "1988-04-12",
+    "expiry_date": "2033-06-30"
+  },
+  "address": {
+    "line1": "14 Example Road",
+    "city": "Leeds",
+    "country": "United Kingdom",
+    "postal_code": "ZZ1 1AA",
+    "address_on_proof": "14 Example Road, Leeds, ZZ1 1AA, United Kingdom"
+  },
+  "employment": {
+    "status": "EMPLOYED",
+    "employer_or_company": "Sample Software Ltd",
+    "industry": "Technology",
+    "annual_income": 52000
+  },
+  "documents": [
+    {
+      "type": "ID_PROOF",
+      "provided": true,
+      "expiry_date": "2033-06-30"
+    },
+    {
+      "type": "ADDRESS_PROOF",
+      "provided": true,
+      "expiry_date": null
+    },
+    {
+      "type": "INCOME_PROOF",
+      "provided": true,
+      "expiry_date": null
+    }
+  ],
+  "risk_indicators": {
+    "pep": false,
+    "sanctions_hit": false,
+    "high_risk_country": false,
+    "cash_intensive": false,
+    "adverse_media": false
+  },
+  "simulate_failure": null
+}
