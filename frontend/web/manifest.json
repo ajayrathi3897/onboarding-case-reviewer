@@ -1,11 +1,11 @@
 {
-    "name": "onboarding_ui",
-    "short_name": "onboarding_ui",
+    "name": "Onboarding case reviewer",
+    "short_name": "Case reviewer",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Review synthetic onboarding cases.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
