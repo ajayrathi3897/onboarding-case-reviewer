@@ -1,7 +1,7 @@
 """Every Pydantic model shared between the layers."""
 
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,6 +25,7 @@ DecidedBy = Literal["POLICY", "HUMAN"]
 NonEmptyStr = Annotated[str, Field(min_length=1)]
 # Case ids appear in URLs, so only URL-safe characters are allowed.
 CaseId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+FindingCode = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{0,63}$")]
 Confidence = Annotated[float, Field(ge=0, le=1)]
 
 
@@ -99,7 +100,7 @@ class OnboardingCase(Contract):
 
 
 class Finding(Contract):
-    code: NonEmptyStr
+    code: FindingCode
     severity: Severity
     message: NonEmptyStr
     evidence: str
@@ -143,6 +144,57 @@ class AgentResult(Contract):
     attempts: Annotated[int, Field(ge=1)]
     duration_ms: Annotated[int, Field(ge=0)]
     error: str | None = None
+
+
+OutputT = TypeVar("OutputT", bound=Contract)
+
+
+class AgentReply(Contract, Generic[OutputT]):
+    """What an agent concludes. LLM replies are validated against this."""
+
+    confidence: Confidence
+    findings: list[Finding]
+    output: OutputT
+
+
+# --- Agent inputs ----------------------------------------------------------
+
+
+class CompletenessInput(Contract):
+    customer_type: CustomerType
+    documents: list[Document]
+
+
+class IdentityInput(Contract):
+    profile: Profile
+    identity: Identity
+    address: Address
+    recheck: bool = False
+
+
+class RiskInput(Contract):
+    case: OnboardingCase
+    completeness: AgentResult
+    identity: AgentResult
+
+
+class FindingSummary(Contract):
+    code: FindingCode
+    severity: Severity
+
+
+class AgentSummary(Contract):
+    """An agent result without free text, so it carries no personal data."""
+
+    agent: AgentName
+    status: AgentStatus
+    confidence: Confidence
+    findings: list[FindingSummary]
+    output: AgentOutput | None
+
+
+class RecommendationInput(Contract):
+    results: Annotated[list[AgentSummary], Field(min_length=1)]
 
 
 # --- Decisions -------------------------------------------------------------
