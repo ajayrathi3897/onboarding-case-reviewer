@@ -3,7 +3,6 @@ from typing import Any
 
 import pytest
 
-from app.agents import base
 from app.agents.base import Agent, merge_findings, run_agent
 from app.agents.completeness import CompletenessAgent
 from app.agents.identity import IdentityAgent
@@ -15,13 +14,6 @@ from app.llm.provider import unwrap_data, wrap_data
 from tests.fakes import ScriptedLLM, sample, unavailable
 
 AGENTS = [CompletenessAgent, IdentityAgent, RiskAgent, RecommendationAgent]
-
-
-@pytest.fixture
-def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    recorded: list[float] = []
-    monkeypatch.setattr(base.time, "sleep", recorded.append)
-    return recorded
 
 
 def missing_address_input() -> CompletenessInput:

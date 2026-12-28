@@ -9,10 +9,19 @@ from dotenv import load_dotenv
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
+from app.agents import base
 from app.db.pool import DbPool, create_pool
 from app.db.repository import Repository
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
+
+@pytest.fixture
+def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record the retry delays instead of waiting for them."""
+    recorded: list[float] = []
+    monkeypatch.setattr(base.time, "sleep", recorded.append)
+    return recorded
 
 
 @pytest.fixture
